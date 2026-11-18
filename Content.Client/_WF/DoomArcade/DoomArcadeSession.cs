@@ -11,7 +11,7 @@ namespace Content.Client._WF.DoomArcade;
 /// <summary>One running game: steps the engine at its fixed tic rate and renders frames. Needs no graphics device.</summary>
 public sealed class DoomArcadeSession : IDisposable
 {
-    private static readonly ResPath SavesFolder = new("/wolfgate_games");
+    private static readonly ResPath SavesFolder = new("/hardlight_games");
 
     private const float TicLength = 1f / 35f;
     private const int TicsPerSecond = 35;

@@ -12,7 +12,7 @@ public sealed partial class WFCockpitView
     private static Control BuildBrand(Action exit)
     {
         var texture = IoCManager.Resolve<IResourceCache>()
-            .GetResource<TextureResource>("/Textures/_WF/Branding/Logo/logo.png").Texture;
+            .GetResource<TextureResource>("/Textures/_HL/Logo/logo.png").Texture;
         var logo = new TextureRect
         {
             Name = "CockpitLogo",

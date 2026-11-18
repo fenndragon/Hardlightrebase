@@ -275,7 +275,7 @@
   id: BarSignSpacebucks
   name: Spacebucks
   # WOLFGATE(Currency): the currency is thalers
-  description: You can't get away from them, even in space, and even after we started calling them 'thalers' instead.
+  description: You can't get away from them, even in space.
   components:
   - type: BarSign
     current: Spacebucks

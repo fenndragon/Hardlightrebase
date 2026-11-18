@@ -16,7 +16,7 @@ public sealed partial class WFUploadCacheManager
     [Dependency] private ITransferManager _transfer = default!;
     [Dependency] private ILogManager _logs = default!;
 
-    private static readonly ResPath CacheDir = new("/wolfgate/upload_cache");
+    private static readonly ResPath CacheDir = new("/hardlight/upload_cache");
 
     private readonly MemoryContentRoot _root = new();
     private readonly object _lock = new();

@@ -32,7 +32,7 @@ public sealed partial class LauncherConnectingGui
     private const int JoinFallbackAdvance = 7;
     private const float JoinTipWidth = 578f;
     private const float JoinWatermarkAlpha = 0.06f;
-    private const string JoinWatermarkPath = "/Textures/_WF/Branding/Logo/logo.png";
+    private const string JoinWatermarkPath = "/Textures/_HL/Logo/logo.png";
 
     // Quick joins shouldn't flash a button.
     private static readonly TimeSpan JoinCopyAfter = TimeSpan.FromSeconds(5);

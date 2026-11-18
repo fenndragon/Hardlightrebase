@@ -22,7 +22,7 @@ public enum WFGameDataStatus : byte
 /// <summary>Receives game data from the server and keeps it in the player's user data between sessions.</summary>
 public sealed partial class WFGameDataManager
 {
-    private static readonly ResPath Folder = new("/wolfgate_games");
+    private static readonly ResPath Folder = new("/hardlight_games");
 
     [Dependency] private ILogManager _log = default!;
     [Dependency] private IPrototypeManager _protos = default!;

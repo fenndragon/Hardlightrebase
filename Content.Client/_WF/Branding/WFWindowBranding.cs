@@ -22,7 +22,7 @@ public static class WFWindowBranding
 
     private const string LowDividerClass = "LowDivider";
     // Pre-shrunk from logo.png by generate_icons.py, drawn at half its pixel height.
-    private const string WordmarkPath = "/Textures/_WF/Branding/Logo/wordmark.png";
+    private const string WordmarkPath = "/Textures/_HL/Logo/wordmark.png";
     private const float WordmarkHeight = 9f;
     private const int SearchDepth = 6;
     private const float BadgeAlpha = 0.85f;

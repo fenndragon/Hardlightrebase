@@ -79,7 +79,7 @@ public static class WolfgateSkins
     /// <summary>Hyper-futurist glass and cyan: the original Wolfgate retheme.</summary>
     public static readonly WolfgateSkin Futurist = new()
     {
-        Id = "Wolfgate",
+        Id = "hardlight",
         Name = "wf-ui-style-wolfgate",
         TexturePath = "/Textures/_WF/Stylesheets/Interface/Wolfgate/Style/",
         HudTheme = "WFTheme",

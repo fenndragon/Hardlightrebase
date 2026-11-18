@@ -44,7 +44,7 @@ public sealed class ExamineCardControl : PanelContainer
 
     private const string FontBold = "/Fonts/RobotoMono/RobotoMono-Bold.ttf";
     private const string FontRegular = "/Fonts/RobotoMono/RobotoMono-Regular.ttf";
-    private const string Logo = "/Textures/_WF/Branding/Logo/logo.png";
+    private const string Logo = "/Textures/_HL/Logo/logo.png";
 
     /// <summary>The opaque part of the 800x266 logo.</summary>
     private static readonly UIBox2 LogoRegion = new(48, 67, 754, 199);

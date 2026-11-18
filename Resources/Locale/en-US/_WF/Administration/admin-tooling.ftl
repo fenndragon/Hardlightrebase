@@ -1,7 +1,8 @@
 # Wolfgate Admin Tooling
 
 ## Admin menu tab
-admin-menu-wolfgate-tab = Wolfgate
+admin-menu-wolfgate-tab = Hardlight
+admin-player-actions-window-admin-chat = Ahelp
 wf-admin-tab-spawn-vessel = Spawn Vessel
 
 ## Vessel spawn window
