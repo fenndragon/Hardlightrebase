@@ -2,14 +2,20 @@ using Content.Server.Shuttles.Systems;
 using Content.Server.Shuttles.Components;
 using Content.Shared.Station.Components;
 using Content.Server.Cargo.Systems;
+using Content.Server._Mono.Detection; // WOLFGATE(Shipyard)
 //using Content.Server._HL.Insurance;
 using Content.Server._HL.Shipyard; // HardLight
 using Content.Server.Shuttles.Save; // HardLight
 using Robust.Shared.Timing; // For IGameTiming
 using Content.Server.Station.Systems;
+using Content.Shared._HL.Shipyard; // WOLFGATE(Shipyard)
+using Content.Shared._Mono.Ships.Components; // WOLFGATE(Shipyard)
 using Content.Shared._NF.Shipyard.Components;
+using Content.Shared._NF.Shipyard.Prototypes; // WOLFGATE(Shipyard)
 using Content.Shared._NF.Shipyard;
+using Content.Shared.Access.Components; // WOLFGATE(Shipyard)
 using Content.Shared.GameTicking;
+using Content.Shared.Shuttles.Save; // WOLFGATE(Shipyard)
 using Content.Shared.Station.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
@@ -209,11 +215,119 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (args.Actor is not { Valid: true } player)
             return;
 
-        if (!TryPurchaseShuttleFromYamlData(uid, args.YamlData, out _))
+        if (WfRefuses(uid, player, component))
+            return;
+
+        if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId)
+        {
+            ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            PlayDenySound(player, uid, component);
+            return;
+        }
+
+        if (!TryComp<IdCardComponent>(targetId, out var idCard))
+        {
+            ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            PlayDenySound(player, uid, component);
+            return;
+        }
+
+        if (HasComp<ShuttleDeedComponent>(targetId))
+        {
+            ConsolePopup(player, Loc.GetString("shipyard-console-already-deeded"));
+            PlayDenySound(player, uid, component);
+            return;
+        }
+
+        if (TryComp<AccessReaderComponent>(uid, out var accessReaderComponent) && !_access.IsAllowed(player, uid, accessReaderComponent))
+        {
+            ConsolePopup(player, Loc.GetString("comms-console-permission-denied"));
+            PlayDenySound(player, uid, component);
+            return;
+        }
+
+        if (_station.GetOwningStation(uid) is not { Valid: true } station)
+        {
+            ConsolePopup(player, Loc.GetString("shipyard-console-invalid-station"));
+            PlayDenySound(player, uid, component);
+            return;
+        }
+
+        if (!TryComp<ActorComponent>(player, out var actorComp) || actorComp.PlayerSession == null)
+            return;
+
+        var playerSession = actorComp.PlayerSession;
+
+        if (!TryPurchaseShuttleFromYamlData(uid, args.YamlData, out var shuttleEntityUid))
         {
             _sawmill.Warning($"Shipyard console failed to load a ship at {ToPrettyString(uid)}.");
             ConsolePopup(player, Loc.GetString("shipyard-console-load-failed"));
+            PlayDenySound(player, uid, component);
             return;
+        }
+
+        var shuttleUid = shuttleEntityUid.Value;
+
+        // Resolve vessel prototype if known
+        VesselPrototype? vessel = null;
+        if (TryComp<VesselComponent>(shuttleUid, out var vesselComp)
+            && _prototypeManager.TryIndex<VesselPrototype>(vesselComp.VesselId, out var vp))
+        {
+            vessel = vp;
+        }
+        else if (TryComp<HLSavedVesselPrototypeComponent>(shuttleUid, out var hlSaved)
+            && _prototypeManager.TryIndex<VesselPrototype>(hlSaved.VesselId, out var hlVp))
+        {
+            vessel = hlVp;
+        }
+        else
+        {
+            var extractedVesselId = ExtractVesselIdFromYaml(args.YamlData);
+            if (extractedVesselId != null && _prototypeManager.TryIndex<VesselPrototype>(extractedVesselId, out var extractedVp))
+                vessel = extractedVp;
+        }
+
+        // Determine ship name
+        var shipName = ExtractShipNameFromYaml(args.YamlData);
+        if (string.IsNullOrWhiteSpace(shipName) || shipName.StartsWith("Default Grid"))
+            shipName = ExtractShipNameFromFilePath(args.SourceFilePath);
+
+        if (string.IsNullOrWhiteSpace(shipName) || shipName.StartsWith("Default Grid"))
+        {
+            var metaName = Name(shuttleUid);
+            shipName = !string.IsNullOrWhiteSpace(metaName) && !metaName.StartsWith("Default Grid")
+                ? metaName
+                : vessel?.Name;
+        }
+
+        if (!TryAssignDeed(shuttleUid, targetId, playerSession, vessel, shipName))
+        {
+            Del(shuttleUid);
+            _sawmill.Warning($"Failed to assign deed for loaded ship {shuttleUid} at {ToPrettyString(uid)}.");
+            ConsolePopup(player, Loc.GetString("shipyard-console-load-failed"));
+            PlayDenySound(player, uid, component);
+            return;
+        }
+
+        // Apply docked host IFF flags (e.g. if the console's host station has ApplyIFFFlagsToDockedShips)
+        if (TryComp<ApplyIFFFlagsToDockedShipsComponent>(Transform(uid).ParentUid, out var applyIffComp))
+            _applyIff.ApplyFlags(shuttleUid, applyIffComp, true);
+
+        // Grant console access levels if any
+        if (TryComp<AccessComponent>(targetId, out var newCap))
+        {
+            var newAccess = newCap.Tags.ToList();
+            newAccess.AddRange(component.NewAccessLevels);
+            _accessSystem.TrySetTags(targetId, newAccess, newCap);
+        }
+
+        // Send ship direction arrow
+        _entityManager.System<ShipyardDirectionSystem>().SendShipDirectionMessage(player, shuttleUid);
+
+        // Notify client to move/delete the local file from their available ships list
+        if (!string.IsNullOrEmpty(args.SourceFilePath))
+        {
+            RaiseNetworkEvent(new DeleteLocalShipFileMessage(args.SourceFilePath), playerSession);
         }
 
         ConsolePopup(player, Loc.GetString("shipyard-console-load-success"));
@@ -1705,10 +1819,16 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                     var parts = trimmedLine.Split(':', 2);
                     if (parts.Length > 1)
                     {
-                        return parts[1].Trim().Trim('"', '\'');
+                        var name = parts[1].Trim().Trim('"', '\'');
+                        if (!string.IsNullOrWhiteSpace(name))
+                            return name;
                     }
                 }
-                // Also check for entity names that might indicate ship name
+            }
+
+            foreach (var line in lines)
+            {
+                var trimmedLine = line.Trim();
                 if (trimmedLine.StartsWith("name:"))
                 {
                     var parts = trimmedLine.Split(':', 2);
@@ -1716,7 +1836,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                     {
                         var name = parts[1].Trim().Trim('"', '\'');
                         // Only use if it looks like a ship name (not generic component names)
-                        if (!name.Contains("Component") && !name.Contains("System") && name.Length > 3)
+                        if (!name.Contains("Component") && !name.Contains("System") && !name.StartsWith("Default Grid") && name.Length > 3)
                         {
                             return name;
                         }
@@ -1730,6 +1850,55 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         }
         return null;
     }
+
+    // WOLFGATE(Shipyard) START: helpers for extracting ship metadata from load data
+    private string? ExtractShipNameFromFilePath(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return null;
+
+        try
+        {
+            var fileName = Path.GetFileNameWithoutExtension(filePath);
+            var match = Regex.Match(fileName, @"^(.*?)(?:_\d{8}_\d{6})?$");
+            if (match.Success && !string.IsNullOrWhiteSpace(match.Groups[1].Value))
+                return match.Groups[1].Value;
+        }
+        catch
+        {
+            // Ignore parse failures
+        }
+
+        return null;
+    }
+
+    private string? ExtractVesselIdFromYaml(string yamlData)
+    {
+        try
+        {
+            var lines = yamlData.Split('\n');
+            foreach (var line in lines)
+            {
+                var trimmedLine = line.Trim();
+                if (trimmedLine.StartsWith("vesselId:") || trimmedLine.StartsWith("VesselId:"))
+                {
+                    var parts = trimmedLine.Split(':', 2);
+                    if (parts.Length > 1)
+                    {
+                        var id = parts[1].Trim().Trim('"', '\'');
+                        if (!string.IsNullOrWhiteSpace(id))
+                            return id;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _sawmill.Warning($"Failed to extract vessel ID from YAML: {ex}");
+        }
+        return null;
+    }
+    // WOLFGATE END
     private void AddShipAccessToEntities(EntityUid gridUid)
     {
         // Get the grid bounds to find all entities on the grid

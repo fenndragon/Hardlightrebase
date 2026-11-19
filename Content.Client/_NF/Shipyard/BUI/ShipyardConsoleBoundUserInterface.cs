@@ -156,6 +156,7 @@ public sealed class ShipyardConsoleBoundUserInterface : BoundUserInterface
         if (_savedShipsList == null)
             return;
         _savedShipsList.Clear();
+        _selectedShipIndex = -1; // WOLFGATE(Shipyard): reset selection after list clear
 
         var savedShipFiles = _shipFileManagementSystem.GetSavedShipFiles();
         //Logger.Info($"RefreshSavedShipList: Found {savedShipFiles.Count} ships to display");
@@ -172,7 +173,7 @@ public sealed class ShipyardConsoleBoundUserInterface : BoundUserInterface
         // Enable/disable load button based on available ships
         if (_loadShipButton != null)
         {
-            _loadShipButton.Disabled = savedShipFiles.Count == 0;
+            _loadShipButton.Disabled = true; // WOLFGATE(Shipyard): keep disabled until a ship is selected
         }
     }
     private static string ExtractFileNameWithoutExtension(string filePath)

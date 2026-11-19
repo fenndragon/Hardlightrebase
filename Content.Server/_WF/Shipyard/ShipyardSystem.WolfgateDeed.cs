@@ -17,6 +17,7 @@ using Content.Shared.Preferences;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.StationRecords;
 using Content.Shared.Tag;
+using Robust.Shared.Maths;
 using Robust.Shared.Player;
 
 namespace Content.Server._NF.Shipyard.Systems;
@@ -107,12 +108,24 @@ public sealed partial class ShipyardSystem
 
         if (vessel != null)
         {
+            if (vessel.AddComponents.Count > 0)
+                EntityManager.AddComponents(shuttleUid, vessel.AddComponents);
+
             EnsureComp<VesselComponent>(shuttleUid).VesselId = vessel.ID;
             EnsureComp<TagComponent>(shuttleUid);
             _tagSystem.TryAddTags(shuttleUid, vessel.Tags);
             if (vessel.RequireCrew || vessel.Classes.Contains(VesselClass.Capital) || _tagSystem.HasTag(shuttleUid, CrewedShuttleTag))
                 EnsureComp<CrewedShuttleComponent>(shuttleUid);
         }
+
+        var iff = EnsureComp<IFFComponent>(shuttleUid);
+        iff.Flags |= IFFFlags.IsPlayerShuttle;
+        if (iff.Color.Equals(IFFComponent.IFFColor))
+            iff.Color = Color.White;
+        Dirty(shuttleUid, iff);
+
+        _wfShipAccess.AddOwnerUser(shuttleUid, owner.UserId);
+        EntityManager.System<Content.Server._WF.Companies.WFCompanySystem>().MarkBoughtShip(shuttleUid, idCard);
 
         _shuttleRecordsSystem.AddRecord(new ShuttleRecord(
             name: deedShuttle.ShuttleName ?? string.Empty,
@@ -149,6 +162,11 @@ public sealed partial class ShipyardSystem
             || !stationProto.Stations.TryGetValue(vessel.ID, out var stationConfig))
         {
             return null;
+        }
+
+        if (TryComp<StationMemberComponent>(shuttleUid, out var oldMember))
+        {
+            _station.RemoveGridFromStation(oldMember.Station, shuttleUid);
         }
 
         var station = _station.InitializeNewStation(stationConfig, new List<EntityUid> { shuttleUid });

@@ -5,6 +5,7 @@ using Content.Server.Construction.Components;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Server.CriminalRecords.Systems;
+using Content.Server.StationEvents.Components; // WOLFGATE(Shipyard): read vessel ID from station extra info
 using Content.Server._HL.RoundPersistence.SaveBans; // WOLFGATE(Shipyard): strip save-restricted entities from saved ships
 //using Content.Server.PsionicsRecords.Systems;
 using Content.Server.Station.Systems; // VRS: station deletion on ship save (Triad PR #42)
@@ -14,6 +15,7 @@ using Content.Server._NF.ShuttleRecords; // VRS: refresh records on ship save (T
 using Content.Server._HL.Shipyard; // HardLight
 using Content.Shared._Common.Consent; // HardLight
 using Content.Shared._HL.Shipyard; // HardLight
+using Content.Shared._Mono.Ships.Components; // WOLFGATE(Shipyard): preserve vessel component on save
 using Content.Shared._NF.Shipyard.Components;
 //using Content.Shared._Triad.Shipyard; // VRS: Triad SavingContraband port
 using Content.Shared._NF.Shipyard.Events;
@@ -432,6 +434,24 @@ public sealed class ShipyardGridSaveSystem : EntitySystem
         try
         {
             ClearTransientRecordsConsoleState(gridUid);
+
+            // WOLFGATE(Shipyard) START: stamp vessel prototype onto grid before saving
+            if (!_entityManager.HasComponent<VesselComponent>(gridUid))
+            {
+                var owningStation = _station.GetOwningStation(gridUid);
+                if (owningStation != null &&
+                    _entityManager.TryGetComponent<ExtraShuttleInformationComponent>(owningStation, out var info) &&
+                    !string.IsNullOrEmpty(info.Vessel))
+                {
+                    _entityManager.EnsureComponent<VesselComponent>(gridUid).VesselId = info.Vessel;
+                }
+            }
+
+            if (_entityManager.TryGetComponent<VesselComponent>(gridUid, out var vesselComp))
+            {
+                _entityManager.EnsureComponent<HLSavedVesselPrototypeComponent>(gridUid).VesselId = vesselComp.VesselId;
+            }
+            // WOLFGATE END
 
             // Per user request: before purging / serializing, add SecretStashComponent to any entity contained
             // directly within a secret stash so that they are also considered preserved.
